@@ -1,13 +1,19 @@
-### venndiagram  ###
-survey <- data_book$get_data_frame(data_name = "survey")
-cols <- c("Section.SectionCLL.change_1.Crops", "Section.SectionCLL.change_1.Livestock", "Section.SectionCLL.change_1.Livelihoods")
-venn_data <- survey[stats::complete.cases(survey[cols]), cols]
-venn_data <- as.data.frame(lapply(venn_data, function(x) as.character(x) %in% c("Yes", "TRUE", "1")))
-names(venn_data) <- c("Crops", "Livestock", "Livelihood")
+Eastern <- data_book$get_columns_from_data(data_name="Eastern", col_names=c("gender","gender_sub","district"), force_as_data_frame=TRUE) |>
+dplyr::mutate(dplyr::across(-district, function(x) 
+{values <- as.character(x)
+    if (all(stats::na.omit(values) %in% c("TRUE", "FALSE"))) {values %in% "TRUE"   # logical columns (or "TRUE"/"FALSE" text): as before
+    } else {
+      !is.na(values) & trimws(values) != ""        # character columns: answered = TRUE, NA or blank = FALSE
+    }}))
 
-last_graph <- ggvenn::ggvenn(venn_data, show_percentage = TRUE, digits=0, show_set_totals='c', show_outside='always', fill_color = c("#E66101","#2C7FB8","#5E3C99"), stroke_size = 0.8, set_name_size = 5, text_size = 4) +
-  ggplot2::labs(title = " ", caption = paste0("n = ", nrow(venn_data), " "))
+plots <- lapply(split(Eastern, Eastern$district), function(d)
+  ggvenn::ggvenn(data=dplyr::select(d, -district), show_percentage=TRUE, digits=0, show_outside='none',show_set_totals="c", fill_color=RColorBrewer::brewer.pal(5, "Set1"), fill_alpha=0.5, stroke_size=0.8, set_name_size=5, text_size=4) +
+    ggplot2::ggtitle(unique(d$district)) +
+    ggplot2::theme(plot.title=ggplot2::element_text(hjust=0.5, face="bold", size=14))
+)
 
-data_book$add_object(data_name = "survey", object_name = "last_graph", object_type_label = "graph", object_format = "image", object = instatExtras::check_graph(graph_object = last_graph))
-data_book$get_object_data(data_name = "survey", object_name = "last_graph", as_file = TRUE)
-rm(list = c("last_graph", "survey", "venn_data", "cols"))
+last_graph <- patchwork::wrap_plots(plots,ncols=2)
+
+data_book$add_object(data_name="Eastern", object_name="last_graph", object_type_label="graph", object_format="image", object=instatExtras::check_graph(graph_object=last_graph))
+data_book$get_object_data(data_name="Eastern", object_name="last_graph", as_file=TRUE)
+rm(list=c("last_graph", "Eastern"))
