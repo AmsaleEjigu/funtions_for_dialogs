@@ -1,0 +1,75 @@
+### All responses table
+##############
+Eastern <- data_book$get_data_frame(data_name="Eastern")
+vars <- c(("YN_A_exercise_resource_allo_map"),("YN_A_exercise_resource_allo_map_own"))
+invisible(capture.output(data_book$convert_column_to_type(data_name="Eastern", col_names=vars, to_type="factor")))
+last_table <- purrr::map(vars, function(v) {
+    lbl <- attr(Eastern[[v]], "label")
+    if (is.null(lbl)) lbl <- v
+    data_book$summary_table(data_name="Eastern", perc_total_factors=v, summaries=count_label,
+                            treat_columns_as_factor=FALSE, factors=c("district", v),
+                            columns_to_summarise=v) %>%
+      
+      dplyr::rename(Response = dplyr::all_of(v)) %>%
+      dplyr::select(-dplyr::any_of("summary-variable")) %>%
+      dplyr::mutate(Response = as.character(Response), Names = v, Label = lbl) %>%
+      dplyr::relocate(Names, Label, Response)
+  }) %>%
+  dplyr::bind_rows() %>%
+  tidyr::pivot_wider(names_from=district, values_from=value, names_expand=TRUE) %>%
+  #instatExtras::generate_summary_tables(rm_summary_title=TRUE, rowname_col="Response")
+  instatExtras::generate_summary_tables(rm_summary_title=TRUE, rowname_col="Response") %>%
+  gt::tab_stubhead(label="Response")
+
+data_book$add_object(data_name="Eastern", object_name="last_table", object_type_label="table", object_format="html", object=last_table)
+data_book$get_object_data(data_name="Eastern", object_name="last_table", as_file=TRUE)
+rm(list=c("last_table", "Eastern", "vars"))
+
+####################
+### Only yes responses
+Eastern <- data_book$get_data_frame(data_name="Eastern")
+vars <- c(("YN_A_exercise_resource_allo_map"),("YN_A_exercise_resource_allo_map_own"),("YN_A2_TrainingReceived_seasonal_calendar"),("YN_A2_exercise_seasonal_calendar"),("YN_A2_exercise_seasonal_calendar_own"))
+invisible(capture.output(data_book$convert_column_to_type(data_name="Eastern", col_names=vars, to_type="factor")))
+last_table <- purrr::map(vars, function(v) {
+    lbl <- attr(Eastern[[v]], "label")
+    if (is.null(lbl)) lbl <- v
+    data_book$summary_table(data_name="Eastern", perc_total_factors=v, summaries=count_label,
+                            treat_columns_as_factor=FALSE, factors=c("district", v),
+                            columns_to_summarise=v) %>%
+      dplyr::filter(.data[[v]] == "yes") %>%
+      dplyr::transmute(Names = v, Label = lbl, district, value)
+  }) %>%
+  #dplyr::bind_rows() %>%
+  #tidyr::pivot_wider(names_from=district, values_from=value, names_expand=TRUE) %>%
+  #instatExtras::generate_summary_tables(rm_summary_title=TRUE)
+  ##############
+    dplyr::bind_rows() %>%
+  tidyr::pivot_wider(names_from=district, values_from=value, names_expand=TRUE)
+table_data <- last_table
+last_table <- instatExtras::generate_summary_tables(table_data, rm_summary_title=TRUE)
+  
+data_book$add_object(data_name="Eastern", object_name="last_table", object_type_label="table", object_format="html", object=last_table)
+data_book$get_object_data(data_name="Eastern", object_name="last_table", as_file=TRUE)
+data_book$import_data(data_tables=list(table_data=table_data))
+rm(list=c("last_table", "Eastern", "vars"))
+####################
+### Charts from tables
+####################
+
+plot_data <- table_data %>%
+  tidyr::pivot_longer(-c(Names, Label), names_to="district", values_to="value") %>%
+  dplyr::mutate(value = tidyr::replace_na(as.numeric(value), 0),
+                Label = stringr::str_wrap(Label, 40),
+                Label = factor(Label, levels=rev(unique(Label))),
+                district = factor(district, levels=rev(unique(district))))
+
+ggplot2::ggplot(plot_data, ggplot2::aes(x=value, y=Label, fill=district)) +
+  ggplot2::geom_col(position="dodge") +
+  ggplot2::geom_text(ggplot2::aes(label=value), position=ggplot2::position_dodge(width=0.9), hjust=-0.2, size=3) +
+  ggplot2::scale_x_continuous(expand=ggplot2::expansion(mult=c(0, 0.1))) +
+  ggplot2::guides(fill=ggplot2::guide_legend(reverse=TRUE)) +
+  ggplot2::labs(x="Number of yes responses", y=NULL, fill="District") +
+  ggplot2::theme(legend.position="bottom")
+
+  install.packages("biometryassist")
+library("biometryassist")
